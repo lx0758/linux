@@ -196,18 +196,39 @@ struct rpi_touchscreen {
 
 static const struct drm_display_mode rpi_touchscreen_modes[] = {
 	{
-		/* Modeline comes from the Raspberry Pi firmware, with HFP=1
-		 * plugged in and clock re-computed from that.
+		/*
+		 * Modeline comes from the Raspberry Pi firmware, with HFP=1
+		 * plugged in.  The Raspberry Pi 7" panel needs the shorter
+		 * horizontal total (HBP=1); the pixel clock is kept at the
+		 * firmware value and the vertical total is stretched below to
+		 * bring the refresh rate back to the 59.94 Hz class.
+		 *
+		 * The unmodified firmware total (849, 60 Hz) shifts the picture
+		 * horizontally and rotates the colour channels on this panel,
+		 * and the bridge is configured by its ATtiny firmware so the
+		 * host cannot compensate there.  Keep 804, which is also what
+		 * the U-Boot panel driver uses, so both stages drive the same
+		 * timing.  The cost is that the DW DSI host keeps only 12 byte
+		 * clocks of horizontal blanking (10 per component is the
+		 * minimum), which shows as the first 2-4 lines of the frame
+		 * repeated at the bottom of the panel.
 		 */
 		.clock = 25979400 / 1000,
 		.hdisplay = 800,
 		.hsync_start = 800 + 1,
 		.hsync_end = 800 + 1 + 2,
-		.htotal = 800 + 1 + 2 + 46,
+		.htotal = 800 + 1 + 2 + 1,
 		.vdisplay = 480,
 		.vsync_start = 480 + 7,
 		.vsync_end = 480 + 7 + 2,
-		.vtotal = 480 + 7 + 2 + 21,
+		/*
+		 * 539 lines instead of the firmware 510: 25,979,400 / (804 x
+		 * 539) = 59.95 Hz, i.e. the 59.94 Hz class any application
+		 * expects, while htotal and the pixel clock stay at the values
+		 * this panel actually accepts.  The extra vertical blanking is
+		 * harmless; unlike htotal it does not move the picture.
+		 */
+		.vtotal = 480 + 7 + 2 + 50,
 	},
 };
 
